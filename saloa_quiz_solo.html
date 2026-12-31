@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>オールスターSALOA感謝祭（ソロ復習版・Firebase不要）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background: radial-gradient(circle at center, #1e1b4b 0%, #090d16 100%);
+      color: #ffffff;
+      min-height: 100vh;
+    }
+    .font-digital { font-family: 'Orbitron', sans-serif; }
+    .gold-border {
+      border: 3px solid #fbbf24;
+      box-shadow: 0 0 15px rgba(251, 191, 36, 0.45);
+    }
+    .blue-panel {
+      background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+      border: 2px solid #60a5fa;
+    }
+  </style>
+</head>
+<body class="p-3 md:p-6">
+  <div class="max-w-4xl mx-auto space-y-4">
+    <!-- ヘッダー -->
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-2xl px-4 py-3">
+      <div>
+        <div class="text-[11px] text-amber-300 font-bold tracking-widest">OFFLINE / LOCALSTORAGE SOLO EDITION</div>
+        <h1 class="text-xl md:text-2xl font-black text-amber-400">オールスターSALOA感謝祭（個人チャレンジ版）</h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="soundBtn" class="bg-emerald-600 hover:bg-emerald-500 text-xs font-bold px-3 py-1.5 rounded-lg">🔊 音ON</button>
+        <button id="resetScoreBtn" class="bg-slate-800 hover:bg-slate-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-600">スコア初期化</button>
+      </div>
+    </div>
+
+    <!-- ステータスバー -->
+    <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3">
+        <div class="text-xs text-slate-400">現在のスコア</div>
+        <div id="scoreVal" class="font-digital text-2xl font-black text-amber-300">0 pt</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3">
+        <div class="text-xs text-slate-400">ベストスコア</div>
+        <div id="bestVal" class="font-digital text-2xl font-black text-emerald-300">0 pt</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3">
+        <div class="text-xs text-slate-400">残り時間</div>
+        <div id="timerVal" class="font-digital text-2xl font-black text-sky-300">10.0</div>
+      </div>
+    </div>
+
+    <!-- メイン出題パネル -->
+    <div class="blue-panel rounded-2xl p-5 md:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <span id="qBadge" class="bg-amber-400 text-slate-950 font-black px-3 py-1 rounded-full text-xs md:text-sm">スタンバイ</span>
+        <span id="qProgress" class="text-xs font-bold text-sky-200">1 / 30</span>
+      </div>
+
+      <div id="qText" class="text-lg md:text-2xl font-black leading-relaxed min-h-[4rem] flex items-center"></div>
+
+      <div id="choicesGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+      <!-- 解説エリア -->
+      <div id="expBox" class="hidden bg-slate-950/90 border-2 border-amber-400 rounded-xl p-4 space-y-1">
+        <div id="resultLine" class="font-black text-lg text-amber-300"></div>
+        <div id="expLine" class="text-sm text-slate-200"></div>
+      </div>
+
+      <!-- 操作ボタン -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-blue-400/30">
+        <div class="flex items-center gap-2">
+          <button id="prevBtn" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold">◀ 前へ</button>
+          <button id="nextBtn" class="bg-slate-900 hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold">次へ ▶</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="startBtn" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-4 py-2 rounded-xl text-sm">▶ 出題（10秒計測）</button>
+          <button id="checkBtn" class="bg-indigo-500 hover:bg-indigo-400 text-white font-black px-4 py-2 rounded-xl text-sm">📊 アンサーチェック</button>
+          <button id="revealBtn" class="bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black px-4 py-2 rounded-xl text-sm">🔔 正解はこちら</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_QUESTIONS = [
+      {
+        q: "Q1. SALOAの正式名称「Shine A Light On Acappella」の意味として正しいものは？",
+        choices: ["アカペラに光を当てる", "夜空に歌声を響かせる", "笑顔の輪を広げる", "名古屋から世界へ歌う"],
+        correct: 0,
+        exp: "Shine A Light On Acappella（アカペラに光を当てる）の頭文字でSALOAです！"
+      },
+      {
+        q: "Q2. SALOAのレパートリーで、ピッチパイプの音「D（レ）」から始まる曲はどれ？",
+        choices: ["群青", "ロマンスの神様", "怪獣の花唄", "Subtitle"],
+        correct: 2,
+        exp: "怪獣の花唄・おかえり・ホールニューワールド・チェリーが「D」スタートです！"
+      },
+      {
+        q: "Q3. 「東海エコフェスタ2026秋」の「はいよろこんで」の最初のピッチ（和音）は何？",
+        choices: ["E♭M7", "GM9", "A♭", "D"],
+        correct: 1,
+        exp: "GM9からスタートするおしゃれな曲です！"
+      },
+      {
+        q: "Q4. 「東海エコフェスタ in モリコロパーク（2025/10/26）」で披露した「にじのむこうに」のBPM（テンポ）はいくつ？",
+        choices: ["BPM 72", "BPM 100", "BPM 120", "BPM 140"],
+        correct: 3,
+        exp: "全7曲の中で一番速いBPM 140のアップテンポ曲でした！"
+      },
+      {
+        q: "Q5. 2025年2月9日「名古屋城 金シャチお宝博」では全何曲のロングステージを披露した？",
+        choices: ["8曲", "10曲", "13曲", "15曲"],
+        correct: 2,
+        exp: "MC11回を含む全13曲（約59分）の超ロングステージでした！"
+      },
+      {
+        q: "Q6. 12月24日「ナディアクリスマス」のセットリスト（全3曲）に含まれていない曲はどれ？",
+        choices: ["All I Want for Christmas is You", "Santa Tell Me", "白い恋人達", "ロマンスの神様"],
+        correct: 2,
+        exp: "ナディアクリスマスは洋楽クリスマスソング3曲構成です！（誤答選択肢は「ロマンスの神様」に更新済み）"
+      },
+      {
+        q: "Q7. SALOAの定番21曲の中で、「群青」と並んで最も多くのメンバー（17名）が本番経験を持つ曲は？",
+        choices: ["怪獣の花唄", "晩餐歌", "おかえり", "ダンスホール"],
+        correct: 1,
+        exp: "「群青」と「晩餐歌」が同率1位（17名）です！"
+      },
+      {
+        q: "Q8. メンバー表の定番21曲の中で、本番経験者が「かっすー」と「ゆきりん」の2名しかいない最もレアな曲は？",
+        choices: ["星に願いを", "レット・イット・ゴー", "I LOVE...", "高嶺の花子さん"],
+        correct: 1,
+        exp: "レット・イット・ゴーは本番経験者2名のみの希少曲です！"
+      },
+      {
+        q: "Q9. 2024年11月30日「とっておきの音楽祭」で、全5曲すべて「3rd」を担当したのは誰？",
+        choices: ["あっちぇる", "あっきー", "たくみ", "かやもり"],
+        correct: 0,
+        exp: "チェリーからSubtitleまで、全5曲すべて3rdを歌い切りました！"
+      },
+      {
+        q: "Q10. 2025年1月5日「安城アンフォーレ」で歌った全3曲は「残響散歌」「群青」ともう1曲は何？",
+        choices: ["怪獣の花唄", "晩餐歌", "おかえり", "ハナミズキ"],
+        correct: 1,
+        exp: "うめ・みあ・ちほちほ・あっちぇる・ましゅー・かんの6名で出演しました！"
+      }
+    ];
+
+    let qIndex = 0;
+    let status = "standby"; // standby | active | checked | revealed
+    let startTime = 0;
+    let picked = null;
+    let elapsedSec = null;
+    let score = 0;
+    let bestScore = Number(localStorage.getItem("saloa_solo_best") || 0);
+    let soundOn = true;
+    let audioCtx = null;
+
+    function playTone(freq, dur, type = "sine", vol = 0.18) {
+      if (!soundOn) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function speak(text) {
+      if (!soundOn || !("speechSynthesis" in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "ja-JP";
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    }
+
+    function playDeDeDeDen() {
+      [392, 392, 392, 261.63].forEach((f, i) => {
+        setTimeout(() => playTone(f, i === 3 ? 0.65 : 0.16, "sawtooth", 0.18), i * 160);
+      });
+    }
+
+    function render() {
+      const q = DEFAULT_QUESTIONS[qIndex];
+      const labels = ["A", "B", "C", "D"];
+      const colors = ["bg-blue-600 border-blue-300", "bg-rose-600 border-rose-300", "bg-emerald-600 border-emerald-300", "bg-amber-500 border-yellow-200 text-slate-950"];
+
+      document.getElementById("scoreVal").textContent = `${score} pt`;
+      document.getElementById("bestVal").textContent = `${bestScore} pt`;
+      document.getElementById("qProgress").textContent = `${qIndex + 1} / ${DEFAULT_QUESTIONS.length}`;
+      document.getElementById("qText").textContent = q.q;
+
+      const badge = document.getElementById("qBadge");
+      badge.textContent = status === "active" ? "回答中！" : status === "checked" ? "アンサーチェック" : status === "revealed" ? "正解発表" : "スタンバイ";
+
+      const grid = document.getElementById("choicesGrid");
+      grid.innerHTML = q.choices.map((c, i) => {
+        const visible = status !== "standby";
+        const isCorrect = status === "revealed" && i === q.correct;
+        const isPicked = picked === i;
+        const countBadge = status === "checked" && isPicked ? `<span class="ml-auto bg-white text-slate-950 text-xs font-black px-2 py-0.5 rounded-full">1名</span>` : "";
+        return `
+          <button data-i="${i}" ${status !== "active" ? "disabled" : ""} class="p-4 rounded-xl border-2 text-left flex items-center gap-3 transition ${colors[i]} ${isCorrect ? "ring-4 ring-yellow-300 scale-[1.02]" : ""} ${isPicked ? "outline outline-4 outline-white" : ""} disabled:opacity-75">
+            <span class="w-8 h-8 rounded-lg bg-black/30 flex items-center justify-center font-black shrink-0">${labels[i]}</span>
+            <span class="font-bold text-sm md:text-base">${visible ? c : "？？？"}</span>
+            ${countBadge}
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          if (status !== "active" || picked !== null) return;
+          picked = Number(btn.dataset.i);
+          elapsedSec = Math.max(0.01, (Date.now() - startTime) / 1000);
+          playTone(660, 0.12, "sine", 0.2);
+          render();
+        };
+      });
+
+      const expBox = document.getElementById("expBox");
+      if (status === "revealed") {
+        expBox.classList.remove("hidden");
+        const ok = picked === q.correct;
+        document.getElementById("resultLine").textContent = ok
+          ? `⭕ 正解！（${elapsedSec.toFixed(2)}秒）`
+          : `❌ 正解は【${labels[q.correct]}】${q.choices[q.correct]}`;
+        document.getElementById("expLine").textContent = q.exp;
+      } else {
+        expBox.classList.add("hidden");
+      }
+    }
+
+    setInterval(() => {
+      const el = document.getElementById("timerVal");
+      if (status === "active") {
+        const rem = Math.max(0, 10 - (Date.now() - startTime) / 1000);
+        el.textContent = rem.toFixed(1);
+        if (rem <= 3 && rem > 0) playTone(980, 0.06, "square", 0.1);
+        if (rem <= 0) {
+          status = "checked";
+          playTone(180, 0.45, "sawtooth", 0.2);
+          render();
+        }
+      } else if (status === "standby") {
+        el.textContent = "10.0";
+      }
+    }, 120);
+
+    document.getElementById("startBtn").onclick = () => {
+      picked = null;
+      elapsedSec = null;
+      status = "active";
+      startTime = Date.now();
+      playTone(523.25, 0.18, "triangle", 0.22);
+      render();
+    };
+
+    document.getElementById("checkBtn").onclick = () => {
+      status = "checked";
+      speak("アンサーチェック");
+      playTone(740, 0.2, "sine", 0.2);
+      render();
+    };
+
+    document.getElementById("revealBtn").onclick = () => {
+      if (status === "revealed") return;
+      status = "revealed";
+      const q = DEFAULT_QUESTIONS[qIndex];
+      if (picked === q.correct) {
+        const bonus = Math.max(10, Math.round((10 - Math.min(10, elapsedSec || 10)) * 5));
+        score += 100 + bonus;
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem("saloa_solo_best", String(bestScore));
+        }
+      }
+      speak("正解はこちら");
+      playDeDeDeDen();
+      render();
+    };
+
+    document.getElementById("prevBtn").onclick = () => { qIndex = Math.max(0, qIndex - 1); status = "standby"; picked = null; render(); };
+    document.getElementById("nextBtn").onclick = () => { qIndex = Math.min(DEFAULT_QUESTIONS.length - 1, qIndex + 1); status = "standby"; picked = null; render(); };
+    document.getElementById("resetScoreBtn").onclick = () => { score = 0; status = "standby"; picked = null; render(); };
+    document.getElementById("soundBtn").onclick = (e) => { soundOn = !soundOn; e.target.textContent = soundOn ? "🔊 音ON" : "🔇 音OFF"; };
+
+    render();
+  </script>
+</body>
+</html>
